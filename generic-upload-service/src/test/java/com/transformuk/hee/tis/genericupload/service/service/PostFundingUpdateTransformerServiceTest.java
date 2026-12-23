@@ -406,7 +406,7 @@ class PostFundingUpdateTransformerServiceTest {
   }
 
   @Test
-  void shouldUpdateFundingSubtypeIdToNullWhenFundingFundingSubtypeLabelIsEmpty() {
+  void shouldRetainExistingFundingSubtypeIdWhenFundingSubtypeLabelIsEmpty() {
 
     postFundingDto.setFundingSubTypeId(FUNDING_SUBTYPE_ID);
     postFundingDto.setId(2L);
@@ -433,11 +433,15 @@ class PostFundingUpdateTransformerServiceTest {
 
     PostFundingDTO postFundingDtoArgumentCaptorValue = postFundingDtoArgumentCaptor.getValue();
 
-    assertThat("Should update fundingType",
+    assertThat(
+        "Should update fundingType",
         postFundingDtoArgumentCaptorValue.getFundingTypeId(),
         equalTo(fundingTypeDto.getId()));
-    assertThat("Should update fundingSubtype",
-        postFundingDtoArgumentCaptorValue.getFundingSubTypeId(), nullValue()); // value is null
+
+    assertThat(
+        "Should retain existing fundingSubtype",
+        postFundingDtoArgumentCaptorValue.getFundingSubTypeId(),
+        equalTo(FUNDING_SUBTYPE_ID));
   }
 
   @Test
