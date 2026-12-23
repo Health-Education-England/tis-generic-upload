@@ -5,6 +5,7 @@ import static com.transformuk.hee.tis.genericupload.service.service.PostFundingU
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.ERROR_INVALID_FUNDING_BODY_NAME;
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.ERROR_INVALID_FUNDING_REASON;
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.ERROR_INVALID_FUNDING_TYPE;
+import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.EXISTING_SUBTYPE_NOT_MATCH_FUNDING_TYPE;
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.FUNDING_END_DATE_VALIDATION_MSG;
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.FUNDING_SUB_TYPE_NOT_MATCH_FUNDING_TYPE;
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.FUNDING_TYPE_IS_REQUIRED_FOR_DETAILS;
@@ -35,6 +36,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
@@ -409,6 +412,7 @@ class PostFundingUpdateTransformerServiceTest {
   void shouldRetainExistingFundingSubtypeIdWhenFundingSubtypeLabelIsEmpty() {
 
     postFundingDto.setFundingSubTypeId(FUNDING_SUBTYPE_ID);
+    postFundingDto.setFundingTypeId(FUNDING_TYPE_ID_NEW);
     postFundingDto.setId(2L);
     when(tcsServiceImpl.getPostFundingById(2L)).thenReturn(postFundingDto);
 
@@ -441,6 +445,61 @@ class PostFundingUpdateTransformerServiceTest {
     assertThat(
         "Should retain existing fundingSubtype",
         postFundingDtoArgumentCaptorValue.getFundingSubTypeId(),
+        equalTo(FUNDING_SUBTYPE_ID));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void shouldRejectTypeChangeWhenExistingSubtypeIsIncompatible(boolean otherSubtypeExists) {
+    postFundingDto.setFundingTypeId(2L);
+    postFundingDto.setFundingSubTypeId(FUNDING_SUBTYPE_ID);
+    if (otherSubtypeExists) {
+      postFundingUpdateRow.setFundingSubtype("");
+      fundingSubTypeDto.setId(UUID.randomUUID());
+      when(referenceServiceImpl.findCurrentFundingSubTypesForFundingTypeId(FUNDING_TYPE_ID_NEW))
+          .thenReturn(Collections.singletonList(fundingSubTypeDto));
+    }
+    when(tcsServiceImpl.getPostFundingById(POST_FUNDING_ID)).thenReturn(postFundingDto);
+    when(referenceServiceImpl.findCurrentFundingTypesByLabelIn(
+        Collections.singleton(FUNDING_TYPE_NEW)))
+        .thenReturn(Collections.singletonList(fundingTypeDto));
+
+    transformerService.processRows(Collections.singletonList(postFundingUpdateRow));
+
+    verify(tcsServiceImpl, never()).updateFunding(any());
+    assertThat(postFundingUpdateRow.getErrorMessage(), containsString(
+        String.format(EXISTING_SUBTYPE_NOT_MATCH_FUNDING_TYPE, FUNDING_TYPE_NEW)));
+    assertThat(postFundingDto.getFundingTypeId(), equalTo(2L));
+    assertThat(postFundingDto.getFundingSubTypeId(), equalTo(FUNDING_SUBTYPE_ID));
+  }
+
+  @Test
+  void shouldRetainCompatibleSubtypeWhenFundingTypeChanges() {
+    postFundingDto.setFundingTypeId(2L);
+    postFundingDto.setFundingSubTypeId(FUNDING_SUBTYPE_ID);
+    when(tcsServiceImpl.getPostFundingById(POST_FUNDING_ID)).thenReturn(postFundingDto);
+    when(referenceServiceImpl.findCurrentFundingTypesByLabelIn(
+        Collections.singleton(FUNDING_TYPE_NEW)))
+        .thenReturn(Collections.singletonList(fundingTypeDto));
+    when(referenceServiceImpl.findCurrentFundingSubTypesForFundingTypeId(FUNDING_TYPE_ID_NEW))
+        .thenReturn(Collections.singletonList(fundingSubTypeDto));
+    TrustDTO trustDto = new TrustDTO();
+    trustDto.setTrustKnownAs(FUNDING_BODY_VALID);
+    trustDto.setId(TRUST_ID);
+    when(referenceServiceImpl.findCurrentTrustsByTrustKnownAsIn(
+        Collections.singleton(FUNDING_BODY_VALID)))
+        .thenReturn(Collections.singletonList(trustDto));
+    when(referenceServiceImpl.findCurrentFundingReasonsByReasonIn(
+        Collections.singleton(FUNDING_REASON)))
+        .thenReturn(Collections.singletonList(fundingReasonDto));
+    when(tcsServiceImpl.updateFunding(any())).thenReturn(postFundingDto);
+
+    transformerService.processRows(Collections.singletonList(postFundingUpdateRow));
+
+    verify(tcsServiceImpl).updateFunding(postFundingDtoArgumentCaptor.capture());
+    assertThat(postFundingDtoArgumentCaptor.getValue().getFundingTypeId(),
+        equalTo(FUNDING_TYPE_ID_NEW));
+    assertThat(postFundingDtoArgumentCaptor.getValue().getFundingSubTypeId(),
         equalTo(FUNDING_SUBTYPE_ID));
   }
 

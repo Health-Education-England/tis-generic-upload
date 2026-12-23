@@ -52,6 +52,8 @@ public class PostFundingUpdateTransformerService {
       "Post funding end date must not be equal to or before start date if included.";
   protected static final String FUNDING_TYPE_REQUIRES_SUBTYPE =
       "One of the appropriate funding subtypes must be included for this type of funding.";
+  protected static final String EXISTING_SUBTYPE_NOT_MATCH_FUNDING_TYPE =
+      "The existing funding subtype does not match funding type \"%s\".";
   protected static final String ERROR_INVALID_FUNDING_REASON =
       "Funding reason could not be found for the name \"%s\".";
   protected static final String UPDATE_FAILED = "Update failed.";
@@ -250,6 +252,16 @@ public class PostFundingUpdateTransformerService {
     // Validate and set funding type
     FundingTypeDTO matchedFundingTypeDto = fundingTypeLabelToDto.get(fundingType);
     if (matchedFundingTypeDto != null) {
+      List<FundingSubTypeDto> subtypes = fundingTypeToSubtypes.get(fundingType);
+      if (StringUtils.isEmpty(postFundingUpdateRow.getFundingSubtype())
+          && postFundingDto.getFundingSubTypeId() != null
+          && !matchedFundingTypeDto.getId().equals(postFundingDto.getFundingTypeId())
+          && (CollectionUtils.isEmpty(subtypes) || subtypes.stream()
+              .noneMatch(subtype -> postFundingDto.getFundingSubTypeId().equals(subtype.getId())))) {
+        postFundingUpdateRow.addErrorMessage(
+            String.format(EXISTING_SUBTYPE_NOT_MATCH_FUNDING_TYPE, fundingType));
+        return;
+      }
       postFundingDto.setFundingTypeId(matchedFundingTypeDto.getId());
     } else {
       postFundingUpdateRow.addErrorMessage(String.format(ERROR_INVALID_FUNDING_TYPE, fundingType));
