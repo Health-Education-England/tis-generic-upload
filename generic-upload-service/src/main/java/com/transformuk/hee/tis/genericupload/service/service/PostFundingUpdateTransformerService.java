@@ -292,8 +292,6 @@ public class PostFundingUpdateTransformerService {
       final UUID fundingSubTypeId = checkAndGetFundingSubtypeId(postFundingUpdateRow,
           fundingSubTypeLabelToId);
       postFundingDto.setFundingSubTypeId(fundingSubTypeId);
-    } else {
-      postFundingDto.setFundingSubTypeId(null);
     }
   }
 
