@@ -420,6 +420,11 @@ class PostFundingUpdateTransformerServiceTest {
     postFundingUpdateRow.setPostFundingTisId("2");
     postFundingUpdateRow.setFundingType(FUNDING_TYPE_NEW);
     postFundingUpdateRow.setFundingSubtype(null);
+    postFundingUpdateRow.setDateFrom(null);
+    postFundingUpdateRow.setDateTo(null);
+    postFundingUpdateRow.setFundingBody(null);
+    postFundingUpdateRow.setFundingReason(null);
+    postFundingUpdateRow.setFundingTypeOther(null);
 
     when(tcsServiceImpl.getPostFundingById(2L))
         .thenReturn(postFundingDto);
@@ -436,6 +441,8 @@ class PostFundingUpdateTransformerServiceTest {
         Collections.singletonList(postFundingUpdateRow));
 
     assertTrue(postFundingUpdateRow.hasErrors());
+    assertThat(postFundingUpdateRow.getErrorMessage(),
+        containsString(FUNDING_TYPE_REQUIRES_SUBTYPE));
 
     verify(tcsServiceImpl, never()).updateFunding(any());
   }
@@ -505,6 +512,11 @@ class PostFundingUpdateTransformerServiceTest {
     postFundingUpdateRow.setPostFundingTisId("2");
     postFundingUpdateRow.setFundingType(FUNDING_TYPE_NEW);
     postFundingUpdateRow.setFundingSubtype(null);
+    postFundingUpdateRow.setDateFrom(null);
+    postFundingUpdateRow.setDateTo(null);
+    postFundingUpdateRow.setFundingBody(null);
+    postFundingUpdateRow.setFundingReason(null);
+    postFundingUpdateRow.setFundingTypeOther(null);
 
     assertNotEquals(
         postFundingDto.getFundingTypeId(),
@@ -525,6 +537,9 @@ class PostFundingUpdateTransformerServiceTest {
         Collections.singletonList(postFundingUpdateRow));
 
     assertTrue(postFundingUpdateRow.hasErrors());
+
+    assertThat(postFundingUpdateRow.getErrorMessage(),
+        containsString(FUNDING_TYPE_REQUIRES_SUBTYPE));
 
     verify(tcsServiceImpl, never()).updateFunding(any());
   }

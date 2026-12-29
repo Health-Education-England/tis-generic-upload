@@ -191,10 +191,10 @@ public class PostFundingUpdateTransformerService {
 
     validateAndUpdateFundingDetails(postFundingUpdateRow, postFundingDto);
 
+    validateFundingStartAndEndDate(postFundingUpdateRow, postFundingDto);
+
     validateAndUpdateSubType(postFundingUpdateRow, postFundingDto, fundingSubTypeLabelToId,
         fundingTypeLabelToDto, fundingTypeToSubtypes);
-
-    validateFundingStartAndEndDate(postFundingUpdateRow, postFundingDto);
 
     // Validation of type relies on the target DTO containing the updated dates.
     updateFundingType(postFundingUpdateRow, postFundingDto, fundingTypeLabelToDto,
@@ -315,7 +315,7 @@ public class PostFundingUpdateTransformerService {
       return;
     }
 
-    if (CollectionUtils.isNotEmpty(fundingTypeToSubtypes.get(newFundingType))) {
+    if (isSubtypeRequired(postFundingDto, fundingTypeToSubtypes.get(newFundingType))) {
       postFundingUpdateRow.addErrorMessage(FUNDING_TYPE_REQUIRES_SUBTYPE);
     } else {
       // Clear existing subtype when the new funding type has no subtypes
