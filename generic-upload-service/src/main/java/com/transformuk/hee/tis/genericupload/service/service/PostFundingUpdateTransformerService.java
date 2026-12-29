@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -190,7 +191,8 @@ public class PostFundingUpdateTransformerService {
 
     validateAndUpdateFundingDetails(postFundingUpdateRow, postFundingDto);
 
-    validateAndUpdateSubType(postFundingUpdateRow, postFundingDto, fundingSubTypeLabelToId);
+    validateAndUpdateSubType(postFundingUpdateRow, postFundingDto, fundingSubTypeLabelToId,
+        fundingTypeLabelToDto, fundingTypeToSubtypes);
 
     validateFundingStartAndEndDate(postFundingUpdateRow, postFundingDto);
 
@@ -287,11 +289,37 @@ public class PostFundingUpdateTransformerService {
 
   private void validateAndUpdateSubType(PostFundingUpdateRow postFundingUpdateRow,
       PostFundingDTO postFundingDto,
-      Map<ImmutablePair<String, String>, UUID> fundingSubTypeLabelToId) {
-    if (StringUtils.isNotEmpty(postFundingUpdateRow.getFundingSubtype())) {
+      Map<ImmutablePair<String, String>, UUID> fundingSubTypeLabelToId,
+      Map<String, FundingTypeDTO> fundingTypeLabelToDto,
+      Map<String, List<FundingSubTypeDto>> fundingTypeToSubtypes) {
+
+    String newFundingType = postFundingUpdateRow.getFundingType();
+    String newFundingSubtype = postFundingUpdateRow.getFundingSubtype();
+
+    if (StringUtils.isNotEmpty(newFundingSubtype)) {
       final UUID fundingSubTypeId = checkAndGetFundingSubtypeId(postFundingUpdateRow,
           fundingSubTypeLabelToId);
       postFundingDto.setFundingSubTypeId(fundingSubTypeId);
+      return;
+    }
+
+    if (StringUtils.isEmpty(newFundingType)) {
+      return;
+    }
+
+    FundingTypeDTO matchedType = fundingTypeLabelToDto.get(newFundingType);
+
+    // Retain existing subtype if the funding type is unchanged
+    if (matchedType == null || Objects.equals(matchedType.getId(),
+        postFundingDto.getFundingTypeId())) {
+      return;
+    }
+
+    if (CollectionUtils.isNotEmpty(fundingTypeToSubtypes.get(newFundingType))) {
+      postFundingUpdateRow.addErrorMessage(FUNDING_TYPE_REQUIRES_SUBTYPE);
+    } else {
+      // Clear existing subtype when the new funding type has no subtypes
+      postFundingDto.setFundingSubTypeId(null);
     }
   }
 
