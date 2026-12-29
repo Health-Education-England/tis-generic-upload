@@ -33,7 +33,10 @@ import com.transformuk.hee.tis.reference.api.dto.TrustDTO;
 import com.transformuk.hee.tis.reference.client.impl.ReferenceServiceImpl;
 import com.transformuk.hee.tis.tcs.api.dto.PostFundingDTO;
 import com.transformuk.hee.tis.tcs.client.service.impl.TcsServiceImpl;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.UUID;
@@ -650,6 +653,62 @@ class PostFundingUpdateTransformerServiceTest {
     assertThat("Should retain existing funding subtype",
         updatedDto.getFundingSubTypeId(),
         equalTo(FUNDING_SUBTYPE_ID));
+  }
+
+  @Test
+  void shouldClearFundingSubtypeWhenChangingFundingTypeForExpiredFunding() {
+
+    transformerService.setClock(Clock.fixed(
+        Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+
+    postFundingDto.setId(2L);
+    postFundingDto.setFundingSubTypeId(FUNDING_SUBTYPE_ID);
+    postFundingDto.setEndDate(LocalDate.of(2025, 12, 31));
+
+    postFundingUpdateRow.setPostFundingTisId("2");
+    postFundingUpdateRow.setFundingType(FUNDING_TYPE_NEW);
+    postFundingUpdateRow.setFundingSubtype(null);
+    postFundingUpdateRow.setDateFrom(null);
+    postFundingUpdateRow.setDateTo(null);
+    postFundingUpdateRow.setFundingBody(null);
+    postFundingUpdateRow.setFundingReason(null);
+    postFundingUpdateRow.setFundingTypeOther(null);
+
+    assertNotEquals(
+        postFundingDto.getFundingTypeId(),
+        fundingTypeDto.getId());
+
+    when(tcsServiceImpl.getPostFundingById(2L))
+        .thenReturn(postFundingDto);
+
+    when(referenceServiceImpl.findCurrentFundingTypesByLabelIn(
+        Collections.singleton(FUNDING_TYPE_NEW)))
+        .thenReturn(Collections.singletonList(fundingTypeDto));
+
+    when(referenceServiceImpl.findCurrentFundingSubTypesForFundingTypeId(
+        fundingTypeDto.getId()))
+        .thenReturn(Collections.singletonList(mock(FundingSubTypeDto.class)));
+
+    when(tcsServiceImpl.updateFunding(any(PostFundingDTO.class)))
+        .thenReturn(postFundingDto);
+
+    transformerService.processRows(
+        Collections.singletonList(postFundingUpdateRow));
+
+    assertFalse(postFundingUpdateRow.hasErrors(),
+        postFundingUpdateRow.getErrorMessage());
+
+    verify(tcsServiceImpl).updateFunding(
+        postFundingDtoArgumentCaptor.capture());
+
+    PostFundingDTO updatedDto = postFundingDtoArgumentCaptor.getValue();
+
+    assertThat("Should update funding type",
+        updatedDto.getFundingTypeId(),
+        equalTo(fundingTypeDto.getId()));
+
+    assertThat("Should clear existing funding subtype",
+        updatedDto.getFundingSubTypeId(), nullValue());
   }
 
   @Test
