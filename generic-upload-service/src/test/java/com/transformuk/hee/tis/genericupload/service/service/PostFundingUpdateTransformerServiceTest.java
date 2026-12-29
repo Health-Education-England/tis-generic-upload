@@ -35,6 +35,7 @@ import com.transformuk.hee.tis.tcs.client.service.impl.TcsServiceImpl;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.Collections;
@@ -724,9 +725,11 @@ class PostFundingUpdateTransformerServiceTest {
     postFundingUpdateRow.setFundingType(FUNDING_TYPE_NEW);
     postFundingUpdateRow.setFundingSubtype(null);
     postFundingUpdateRow.setDateFrom(
-        Date.from(Instant.parse("2025-01-01T00:00:00Z")));
+        Date.from(LocalDate.of(2025, 1, 1)
+            .atStartOfDay(ZoneId.systemDefault()).toInstant()));
     postFundingUpdateRow.setDateTo(
-        Date.from(Instant.parse("2025-12-31T00:00:00Z")));
+        Date.from(LocalDate.of(2025, 12, 31)
+            .atStartOfDay(ZoneId.systemDefault()).toInstant()));
     postFundingUpdateRow.setFundingBody(null);
     postFundingUpdateRow.setFundingReason(null);
     postFundingUpdateRow.setFundingTypeOther(null);
