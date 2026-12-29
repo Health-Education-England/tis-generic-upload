@@ -11,7 +11,6 @@ import static com.transformuk.hee.tis.genericupload.service.service.PostFundingU
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.FUNDING_TYPE_IS_REQUIRED_FOR_SUB_TYPE;
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.FUNDING_TYPE_REQUIRES_SUBTYPE;
 import static com.transformuk.hee.tis.genericupload.service.service.PostFundingUpdateTransformerService.POST_FUNDING_ID_AND_POST_ID_NOT_MATCHING;
-
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -39,6 +38,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.Date;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -502,7 +502,7 @@ class PostFundingUpdateTransformerServiceTest {
         equalTo(fundingTypeDto.getId()));
 
     assertThat("Should retain null funding subtype",
-    updatedDto.getFundingSubTypeId(), nullValue());
+        updatedDto.getFundingSubTypeId(), nullValue());
   }
 
   @Test
@@ -709,6 +709,67 @@ class PostFundingUpdateTransformerServiceTest {
 
     assertThat("Should clear existing funding subtype",
         updatedDto.getFundingSubTypeId(), nullValue());
+  }
+
+  @Test
+  void shouldClearFundingSubtypeWhenChangingFundingTypeWithPastEndDate() {
+    transformerService.setClock(Clock.fixed(
+        Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+
+    postFundingDto.setId(2L);
+    postFundingDto.setFundingSubTypeId(FUNDING_SUBTYPE_ID);
+    postFundingDto.setEndDate(null);
+
+    postFundingUpdateRow.setPostFundingTisId("2");
+    postFundingUpdateRow.setFundingType(FUNDING_TYPE_NEW);
+    postFundingUpdateRow.setFundingSubtype(null);
+    postFundingUpdateRow.setDateFrom(
+        Date.from(Instant.parse("2025-01-01T00:00:00Z")));
+    postFundingUpdateRow.setDateTo(
+        Date.from(Instant.parse("2025-12-31T00:00:00Z")));
+    postFundingUpdateRow.setFundingBody(null);
+    postFundingUpdateRow.setFundingReason(null);
+    postFundingUpdateRow.setFundingTypeOther(null);
+
+    assertNotEquals(
+        postFundingDto.getFundingTypeId(),
+        fundingTypeDto.getId());
+
+    when(tcsServiceImpl.getPostFundingById(2L))
+        .thenReturn(postFundingDto);
+
+    when(referenceServiceImpl.findCurrentFundingTypesByLabelIn(
+        Collections.singleton(FUNDING_TYPE_NEW)))
+        .thenReturn(Collections.singletonList(fundingTypeDto));
+
+    when(referenceServiceImpl.findCurrentFundingSubTypesForFundingTypeId(
+        fundingTypeDto.getId()))
+        .thenReturn(Collections.singletonList(mock(FundingSubTypeDto.class)));
+
+    when(tcsServiceImpl.updateFunding(any(PostFundingDTO.class)))
+        .thenReturn(postFundingDto);
+
+    transformerService.processRows(
+        Collections.singletonList(postFundingUpdateRow));
+
+    assertFalse(postFundingUpdateRow.hasErrors(),
+        postFundingUpdateRow.getErrorMessage());
+
+    verify(tcsServiceImpl).updateFunding(
+        postFundingDtoArgumentCaptor.capture());
+
+    PostFundingDTO updatedDto = postFundingDtoArgumentCaptor.getValue();
+
+    assertThat("Should update funding type",
+        updatedDto.getFundingTypeId(),
+        equalTo(fundingTypeDto.getId()));
+
+    assertThat("Should clear existing funding subtype",
+        updatedDto.getFundingSubTypeId(), nullValue());
+
+    assertThat("Should update funding end date",
+        updatedDto.getEndDate(),
+        equalTo(LocalDate.of(2025, 12, 31)));
   }
 
   @Test
